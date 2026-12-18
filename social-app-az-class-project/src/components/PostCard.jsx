@@ -60,7 +60,16 @@ function PostCard({
   return (
     <div className="bg-white border border-gray-300 rounded-lg p-5 mb-4">
       <div className="flex justify-between items-center mb-2">
-        <p className="text-xs text-gray-500">Posted by {author?.name}</p>
+        <p className="text-xs text-gray-500">
+          Posted by{" "}
+          {author?._id ? (
+            <Link to={`/profile/${author._id}`} className="hover:underline font-medium text-gray-700">
+              {author?.name}
+            </Link>
+          ) : (
+            author?.name
+          )}
+        </p>
 
         {isAuthenticated && user?._id === author?._id && (
           <div className="flex gap-2 text-xs">
@@ -83,13 +92,23 @@ function PostCard({
 
       <h2 className="text-md font-bold text-gray-900 mb-3">{title}</h2>
       <div>
-        <img src={imageUrl} alt="Image" className="w-full h-64 object-cover" />
+        {imageUrl && (
+          <img
+            src={imageUrl}
+            alt="Image"
+            className="w-full h-64 object-cover"
+          />
+        )}
       </div>
       <p className="text-sm my-4">{description}</p>
 
       <div className="flex justify-between items-center py-2">
         <span>{likes} likes</span>
-        {showDetailsLink && <Link to={`/post/${id}`}>View Details</Link>}
+        {showDetailsLink && (
+          <Link to={`/post/${id}`} className="hover:underline">
+            See more
+          </Link>
+        )}
       </div>
       {isAuthenticated && (
         <div className="flex justify-between items-center border-t border-gray-100 pt-2 text-sm">

@@ -59,7 +59,7 @@ const Login = () => {
 
         <button
           type="submit"
-          className="w-full bg-blue-600 hover:bg-blue-700 text-white py-2.5 text-sm rounded-md transition duration-150 cursor-pointer"
+          className="w-full bg-blue-600 hover:bg-blue-700 text-white py-2.5 text-sm transition duration-150 cursor-pointer"
         >
           Login
         </button>

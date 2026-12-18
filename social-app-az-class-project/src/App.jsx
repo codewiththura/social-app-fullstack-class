@@ -9,6 +9,8 @@ import { AuthProvider } from "./context/AuthContext";
 import { SavedPosts } from "./pages/SavedPost";
 import { PostProvider } from "./context/PostContext";
 import EditPost from "./pages/EditPost";
+import Profile from "./pages/Profile";
+import EditProfile from "./pages/EditProfile";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { NotFound } from "./pages/NotFound";
 
@@ -42,6 +44,23 @@ function App() {
               element={
                 <ProtectedRoute>
                   <EditPost />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/profile"
+              element={
+                <ProtectedRoute>
+                  <Profile />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="/profile/:id" element={<Profile />} />
+            <Route
+              path="/edit-profile"
+              element={
+                <ProtectedRoute>
+                  <EditProfile />
                 </ProtectedRoute>
               }
             />

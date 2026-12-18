@@ -30,8 +30,9 @@ app.use(express.urlencoded({ extended: true }));
 
 const upload = multer({
     storage: multer.memoryStorage(), limits:
-        { fileSize: 5 * 1024 * 1024 }
+        { fileSize: 5 * 1024 * 1024 } // 5MB အများဆုံး
     ,
+    // image type ကိုပဲ လက်ခံ၊ တခြား file type လက်မခံ
     fileFilter: function fileFilter(req, file, cb) {
         if (file.mimetype.startsWith("image/")) {
             cb(null, true)
@@ -42,10 +43,8 @@ const upload = multer({
 })
 
 const uploadToBlob = async (file, folder) => {
-    // cat.jpg -> jpg
-    const ext = file.originalname.split(".").pop();
-    // cat.jpg -> uploads/<unique-random-name>.jpg
-    const filename = `${folder}/${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${ext}`;
+    // cat.jpg -> uploads/<unique-number>-cat.jpg
+    const filename = `${folder}/${Date.now()}-${file.originalname}`;
     const { url } = await put(filename, file.buffer, { access: 'public' });
 
     return url;
@@ -119,7 +118,7 @@ const User = mongoose.model("User", userSchema);
 const Post = mongoose.model("Post", postSchema);
 const Comment = mongoose.model("Comment", commentSchema);
 
-// Login ဝင်ထားဖို့ လိုမယ်
+// Login ဝင်ထားဖို့ မဖြစ်မနေလိုမယ်
 const authenticate = async (req, res, next) => {
     try {
         const authHeader = req.headers.authorization;
@@ -127,9 +126,7 @@ const authenticate = async (req, res, next) => {
             return res.json({ message: "Authentication required" })
         }
         const token = authHeader.split(" ")[1];
-        console.log(token);
         const decoded = jwt.verify(token, JWT_SECRET);
-        console.log(decoded);
         const user = await User.findById(decoded.userId);
         if (!user) {
             return res.json({ message: "User not found" })
@@ -143,7 +140,7 @@ const authenticate = async (req, res, next) => {
     }
 }
 
-// Login ဝင်ထားလား/မထားတာလား?
+// Login ဝင်ထားလား/မထားတာလား (User ဘယ်သူလဲ အတည်ပြု)?
 const identifyUser = async (req, res, next) => {
     const authHeader = req.headers.authorization;
     if (authHeader) {
@@ -205,7 +202,7 @@ app.post("/auth/logout", async (req, res) => {
 })
 
 // ----- USER ROUTES ----
-app.post("/users", async (req, res) => {
+app.post("/users", authenticate, async (req, res) => {
     const users = await User.create({ name: req.body.name, email: req.body.email })
     res.json(users);
 })
@@ -223,7 +220,7 @@ app.get("/users/:id", async (req, res) => {
     res.json(user);
 })
 
-app.put("/users/:id", async (req, res) => {
+app.put("/users/:id", authenticate, async (req, res) => {
     const name = req.body.name;
     const email = req.body.email;
     const user = await User.findByIdAndUpdate(req.params.id, {
@@ -233,9 +230,29 @@ app.put("/users/:id", async (req, res) => {
     res.json(user);
 })
 
-app.delete("/users/:id", async (req, res) => {
+app.delete("/users/:id", authenticate, async (req, res) => {
     const user = await User.findByIdAndDelete(req.params.id);
     res.json(user);
+})
+
+app.post("/users/:id/photo", authenticate, upload.single("photo"), async (req, res) => {
+    try {
+        if (!req.file) {
+            return res.status(400).json({ message: "No image provided" })
+        }
+
+        const user = await User.findById(req.params.id);
+        await deleteFromBlob(user.avatarUrl);
+        const avatarUrl = await uploadToBlob(req.file, "users");
+        user.avatarUrl = avatarUrl;
+        await user.save();
+
+        res.json({ message: "Profile photo uploaded successfully" })
+
+    } catch (err) {
+        res.json({ message: "Profile photo uploaded Error" })
+        console.errr(err)
+    }
 })
 
 
@@ -248,13 +265,14 @@ app.post("/posts", authenticate, async (req, res) => {
 
 app.get("/posts", identifyUser, async (req, res) => {
     const posts = await Post.find({})
-        .populate("author", "name username email").sort({ createdAt: -1 }).lean();
+        .populate("author", "name username email").sort({ createdAt: -1 }).lean(); // lean() က findeById() ကနေ ရလာမယ့် result ကို js object ဖြစ်အောင် ပြောင်းပေး
 
+    // isLiked နဲ့ isSaved တန်ဖိုးတွေက req လုပ်လာတဲ့ user ပေါ်မူတည်
     const formattedPosts = posts.map(p => {
         return {
             ...p,
             likesCount: p.likes ? p.likes.length : 0,
-            isLiked: req.user ? p.likes.some(id => id.toString() === req.user._id.toString()) : false,
+            isLiked: req.user ? p.likes.some(id => id.toString() === req.user._id.toString()) : false, // post.likes array ထဲမှာ user id ပါရင် isLiked က true, မပါရင် false
             isSaved: req.user ? p.savedBy.some(id => id.toString() === req.user._id.toString()) : false,
         }
     })
@@ -262,11 +280,13 @@ app.get("/posts", identifyUser, async (req, res) => {
 })
 
 app.get("/posts/:id", identifyUser, async (req, res) => {
-    const post = await Post.findById(req.params.id).lean();
+    const post = await Post.findById(req.params.id).lean(); // lean() က findeById() ကနေ ရလာမယ့် result ကို js object ဖြစ်အောင် ပြောင်းပေး
+
+    // isLiked နဲ့ isSaved တန်ဖိုးတွေက req လုပ်လာတဲ့ user ပေါ်မူတည်
     const formattedPosts = {
         ...post,
         likesCount: post.likes ? post.likes.length : 0,
-        isLiked: req.user ? post.likes.some(id => id.toString() === req.user._id.toString()) : false,
+        isLiked: req.user ? post.likes.some(id => id.toString() === req.user._id.toString()) : false, // post.likes array ထဲမှာ user id ပါရင် isLiked က true, မပါရင် false
         isSaved: req.user ? post.savedBy.some(id => id.toString() === req.user._id.toString()) : false,
     }
     res.json(formattedPosts);
@@ -293,22 +313,25 @@ app.post("/posts/:id/like", authenticate, async (req, res) => {
         return res.json({ message: "Post not found" })
     }
     const currentUserId = req.user._id.toString();
+
+    // post.likes array ထဲက လိုက်ခ်လုပ်ထားတဲ့ user id တွေကို ရှာ
+    // လိုက်ခ်လုပ်ထားတာရှိရင် index နံပါတ်ရပြီး၊ လိုက်ခ်လုပ်ထားတာမရှိရင် -1 ပြန်ပေး
     const index = post.likes.findIndex((id) => id.toString() === currentUserId);
 
+    // toggle = liked -> unlike -> liked
     let isLiked = false;
     if (index > -1) {
+        // လိုက်ခ်လုပ်ထားတဲ့အတွက် post.likes array ထဲကနေ အဲဒီ user id ကို ဖယ်ထုတ်
         post.likes.splice(index, 1);
         isLiked = false;
     } else {
+        // လိုက်ခ်လုပ်ထားတာမရှိတဲ့အတွက် post.likes array ထဲ အဲဒီ user id ကို ထည့်
         post.likes.push(req.user._id);
         isLiked = true;
     }
 
     await post.save();
-    // [1,3,5] -> index (0,1,..) , -1
-    // 6
 
-    // toggle -> like -> unlike -> liked
     res.json({ ...post.toObject(), isLiked, likesCount: post.likes.length });
 })
 
@@ -330,10 +353,7 @@ app.post("/posts/:id/save", authenticate, async (req, res) => {
     }
 
     await post.save();
-    // [1,3,5] -> index (0,1,..) , -1
-    // 6
 
-    // toggle -> like -> unlike -> liked
     res.json({ ...post.toObject(), isSaved, likesCount: post.likes.length });
 })
 

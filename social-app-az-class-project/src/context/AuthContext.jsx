@@ -73,12 +73,18 @@ export function AuthProvider({ children }) {
     }
   }
 
+  function updateUser(updatedUser) {
+    setUser(updatedUser);
+    localStorage.setItem("user", JSON.stringify(updatedUser));
+  }
+
   const value = {
     user,
     login,
     register,
     isAuthenticated: Boolean(user),
     logout,
+    updateUser,
   };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
